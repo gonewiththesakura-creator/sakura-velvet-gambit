@@ -1,0 +1,26 @@
+[
+  {
+    "file": "screenshots/1-title.jpg",
+    "title": "Velvet Gambit — Title Table",
+    "viewport": [1280, 720],
+    "description": "Live emerald-felt and walnut parlor title screen with 4 custom-illustrated suit cards, 3 AI rivals, 3 game modes, rules pills, and PLAY DUEL CTA."
+  },
+  {
+    "file": "screenshots/2-duel-table.jpg",
+    "title": "Velvet Gambit — Mid-Match Duel Table",
+    "viewport": [1280, 720],
+    "description": "Active duel against Sable of Briar showing Rival Prestige/Ward, fanned backs + 1 Telegraphed Intent card, Center Trick Clash, Table Trump, Chain x2, Deck/Discard, and Player's 5-card fanned hand."
+  },
+  {
+    "file": "screenshots/3-victory.jpg",
+    "title": "Velvet Gambit — Victory Screen",
+    "viewport": [1280, 720],
+    "description": "Celebratory victory overlay showing final Player vs Rival Prestige, tricks won, peak chain, banked stakes, and Next Match / Play Again actions."
+  },
+  {
+    "file": "screenshots/4-defeat.jpg",
+    "title": "Velvet Gambit — Defeat Screen",
+    "viewport": [1280, 720],
+    "description": "Distinct defeat overlay showing final Player vs Rival Prestige, tactical recap, and Rematch / New Table actions."
+  }
+]
