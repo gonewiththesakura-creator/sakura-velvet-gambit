@@ -1,12 +1,18 @@
 /**
- * Velvet Gambit — Entry controller wiring state, keyboard/mouse events, audio, and FX.
+ * Velvet Gambit — Entry controller wiring state, keyboard/mouse events, Reserve, Double Stakes, audio, and FX.
  */
 
 import { MODES, RIVALS, SUITS } from './cards.js';
 import { chooseRivalTelegraph } from './ai.js';
 import { soundEngine } from './audio.js';
 import { TableFxRenderer } from './renderer.js';
-import { createMatch, formatPreviewLine, resolveTrick } from './rules.js';
+import {
+  createMatch,
+  formatPreviewLine,
+  resolveTrick,
+  toggleDoubleStakes,
+  toggleReserveSlot,
+} from './rules.js';
 import { renderApp } from './ui.js';
 
 const root = document.getElementById('app');
@@ -38,6 +44,7 @@ function startNewDuel(rivalId = uiState.selectedRivalId, modeId = uiState.select
   uiState.screen = 'table';
   uiState.hoveredIndex = null;
   uiState.showRules = false;
+  fx.clearAll();
   soundEngine.playCardFlick();
   fx.burst(0.5, 0.5, '#f6c453', 18);
   draw();
@@ -47,41 +54,52 @@ function playHandCard(index) {
   if (uiState.screen !== 'table' || uiState.match.phase !== 'playing') return;
   if (index < 0 || index >= uiState.match.player.hand.length) return;
 
-  const beforeTrump = uiState.match.trumpSuit;
   soundEngine.playCardFlick();
   resolveTrick(uiState.match, index, chooseRivalTelegraph);
 
   const clash = uiState.match.lastClash;
   if (clash) {
     const suitColor = SUITS[clash.playerCard.suit]?.color ?? '#f6c453';
-    fx.burst(0.5, 0.45, suitColor, clash.winner === 'player' ? 28 : 16);
+    fx.burst(0.5, 0.44, suitColor, clash.winner === 'player' ? 28 : 16);
     if (clash.winner === 'player') {
-      fx.floatText(0.45, 0.36, `+${clash.prestigeSwing} PRESTIGE`, '#f6c453');
       soundEngine.playClash(true);
     } else if (clash.winner === 'rival') {
-      fx.floatText(0.55, 0.36, `RIVAL +${clash.prestigeSwing}`, '#fb7185');
       soundEngine.playClash(false);
     } else {
-      fx.floatText(0.5, 0.36, 'TIED +1', '#38bdf8');
       soundEngine.playChipClink(620);
-    }
-    if (clash.trumpShifted && uiState.match.trumpSuit !== beforeTrump) {
-      fx.floatText(0.14, 0.58, `TRUMP: ${uiState.match.trumpSuit.toUpperCase()}`, '#c084fc');
     }
   }
 
   if (uiState.match.phase === 'victory') {
-    fx.clearFloaters();
     soundEngine.playVictory();
-    fx.burst(0.25, 0.35, '#f6c453', 32);
-    fx.burst(0.75, 0.35, '#34d399', 32);
+    fx.burst(0.16, 0.25, '#f6c453', 44, true);
+    fx.burst(0.84, 0.25, '#34d399', 44, true);
+    fx.burst(0.18, 0.65, '#38bdf8', 32, true);
+    fx.burst(0.82, 0.65, '#f6c453', 32, true);
   } else if (uiState.match.phase === 'defeat') {
-    fx.clearFloaters();
     soundEngine.playDefeat();
-    fx.burst(0.5, 0.35, '#fb7185', 24);
+    fx.clearAll();
   }
 
   uiState.hoveredIndex = null;
+  draw();
+}
+
+function triggerReserve() {
+  if (uiState.screen !== 'table' || uiState.match.phase !== 'playing') return;
+  const idx = uiState.hoveredIndex !== null ? uiState.hoveredIndex : 0;
+  const res = toggleReserveSlot(uiState.match, idx);
+  if (res.ok) {
+    soundEngine.playCardFlick();
+    fx.burst(0.18, 0.78, '#38bdf8', 14);
+    draw();
+  }
+}
+
+function triggerDoubleStakes() {
+  if (uiState.screen !== 'table' || uiState.match.phase !== 'playing') return;
+  toggleDoubleStakes(uiState.match);
+  soundEngine.playChipClink(uiState.match.doubleStakes ? 1040 : 720);
   draw();
 }
 
@@ -121,6 +139,10 @@ root.addEventListener('click', (event) => {
     uiState.screen = 'title';
     uiState.showRules = false;
     draw();
+  } else if (action === 'hold-reserve') {
+    triggerReserve();
+  } else if (action === 'toggle-double') {
+    triggerDoubleStakes();
   } else if (action === 'toggle-stance') {
     uiState.match.bankStakes = !uiState.match.bankStakes;
     soundEngine.playChipClink(uiState.match.bankStakes ? 660 : 940);
@@ -170,6 +192,10 @@ window.addEventListener('keydown', (event) => {
   if (uiState.screen === 'table') {
     if (key >= '1' && key <= '5') {
       playHandCard(Number(key) - 1);
+    } else if (key === 'e') {
+      triggerReserve();
+    } else if (key === 'd') {
+      triggerDoubleStakes();
     } else if (key === 'q') {
       uiState.match.bankStakes = !uiState.match.bankStakes;
       soundEngine.playChipClink(uiState.match.bankStakes ? 660 : 940);
@@ -180,7 +206,6 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
-// Expose read-only inspection helper for verification
 window.__velvetGambit = {
   getState: () => uiState,
 };

@@ -1,5 +1,5 @@
 /**
- * Velvet Gambit — Match state, trick resolution, synergy chains, and tactical scoring.
+ * Velvet Gambit — Match state, Reserve slot, Double Stakes gambit, trick resolution, and scoring.
  */
 
 import {
@@ -36,7 +36,7 @@ export function createMatch({ rivalId = 'vesper', modeId = 'parlor', seed = null
   const telegraphIndex = pickInitialTelegraph(rivalHand, trumpSuit, rival);
 
   return {
-    phase: 'playing', // 'title' | 'playing' | 'victory' | 'defeat'
+    phase: 'playing', // 'playing' | 'victory' | 'defeat'
     modeId: mode.id,
     rivalId: rival.id,
     seed: resolvedSeed,
@@ -48,11 +48,14 @@ export function createMatch({ rivalId = 'vesper', modeId = 'parlor', seed = null
     lastTrickSuit: null,
     chainCount: 0,
     bankStakes: false, // false = FORGE SKILL, true = BANK STAKES
+    doubleStakes: false, // true = x2 Prestige swing on trick (costs 1 Ante)
     player: {
       prestige: 5,
       ward: mode.startWard,
       ante: 3,
       hand: playerHand,
+      reserve: null,
+      reservedThisTurn: false,
       tricksWon: 0,
       peakChain: 0,
       stakesBanked: 0,
@@ -69,7 +72,7 @@ export function createMatch({ rivalId = 'vesper', modeId = 'parlor', seed = null
     discard: [],
     lastClash: null,
     log: [
-      `Table set against ${rival.name}. Trump opens on ${trumpSuit.toUpperCase()}.`,
+      `Table set vs ${rival.name}. Trump opens on ${trumpSuit.toUpperCase()}.`,
     ],
   };
 }
@@ -89,11 +92,64 @@ function pickInitialTelegraph(hand, trumpSuit, rival) {
   return bestIdx;
 }
 
+function replenishDeck(state) {
+  if (state.deck.length >= 2 || state.discard.length < 4) return;
+  const recycled = state.discard.splice(0, state.discard.length);
+  const rng = createRng((state.seed + state.turn * 7919) >>> 0);
+  for (let i = recycled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [recycled[i], recycled[j]] = [recycled[j], recycled[i]];
+  }
+  state.deck.push(...recycled);
+}
+
+/** Stash a hand card into Reserve or swap Reserve with a hand card (once per turn). */
+export function toggleReserveSlot(state, handIndex = 0) {
+  if (state.phase !== 'playing') return { ok: false, reason: 'Match ended' };
+  if (state.player.reservedThisTurn) {
+    return { ok: false, reason: 'Reserve already used this turn' };
+  }
+  if (handIndex < 0 || handIndex >= state.player.hand.length) {
+    return { ok: false, reason: 'Select a card to hold' };
+  }
+
+  const chosen = state.player.hand[handIndex];
+  if (state.player.reserve === null) {
+    state.player.hand.splice(handIndex, 1);
+    state.player.reserve = chosen;
+    replenishDeck(state);
+    if (state.deck.length > 0 && state.player.hand.length < HAND_SIZE) {
+      state.player.hand.push(state.deck.shift());
+    }
+    state.player.reservedThisTurn = true;
+    state.log.unshift(`Held ${chosen.title} (${chosen.suit.toUpperCase()} ${chosen.rank}) in Reserve.`);
+  } else {
+    const prev = state.player.reserve;
+    state.player.reserve = chosen;
+    state.player.hand[handIndex] = prev;
+    state.player.reservedThisTurn = true;
+    state.log.unshift(`Swapped Reserve: brought ${prev.title} back to hand.`);
+  }
+  if (state.log.length > 6) state.log.length = 6;
+  return { ok: true };
+}
+
+/** Toggle Double-Stakes Gambit (costs 1 Ante on clash for x2 Prestige swing). */
+export function toggleDoubleStakes(state) {
+  if (state.phase !== 'playing') return false;
+  if (!state.doubleStakes && state.player.ante < 1) {
+    return false;
+  }
+  state.doubleStakes = !state.doubleStakes;
+  return state.doubleStakes;
+}
+
 /** Preview exact tactical breakdown for a candidate player card against Rival's telegraphed play. */
 export function evaluateCardPreview(state, card, bankStakes = state.bankStakes) {
   const rivalCard = state.rival.hand[state.rival.telegraphIndex] ?? state.rival.hand[0];
-  const canForge = !bankStakes && state.player.ante >= card.cost;
-  const effectiveForge = canForge;
+  const anteReserve = state.doubleStakes ? 1 : 0;
+  const availableAnte = Math.max(0, state.player.ante - anteReserve);
+  const canForge = !bankStakes && availableAnte >= card.cost;
 
   let playerPower = card.rank;
   const notes = [];
@@ -103,11 +159,11 @@ export function evaluateCardPreview(state, card, bankStakes = state.bankStakes) 
     notes.push(`Trump +${state.trumpBonus}`);
   }
   if (state.lastTrickSuit && card.suit === state.lastTrickSuit) {
-    const chainAdd = Math.min(3, state.chainCount + 1);
+    const chainAdd = Math.min(4, state.chainCount + 1);
     playerPower += chainAdd;
     notes.push(`Chain +${chainAdd}`);
   }
-  if (effectiveForge) {
+  if (canForge) {
     if (card.keyword === 'TRUMP' && card.suit === state.trumpSuit) {
       playerPower += 2;
       notes.push('Resonance +2');
@@ -123,9 +179,13 @@ export function evaluateCardPreview(state, card, bankStakes = state.bankStakes) 
       notes.push('Shifts Trump');
     }
   } else if (bankStakes) {
-    notes.push('Bank +1 Ante · +2 Win Stakes');
+    notes.push('Bank +1 Ante · +2 Win');
   } else {
-    notes.push('Low Ante (Base Play)');
+    notes.push('Base Play');
+  }
+
+  if (state.doubleStakes) {
+    notes.push('2x Gambit');
   }
 
   let rivalPower = rivalCard ? rivalCard.rank : 0;
@@ -145,7 +205,7 @@ export function evaluateCardPreview(state, card, bankStakes = state.bankStakes) 
     rivalPower,
     delta: playerPower - rivalPower,
     canForge,
-    effectiveCost: effectiveForge ? card.cost : 0,
+    effectiveCost: canForge ? card.cost : 0,
     notes,
   };
 }
@@ -183,6 +243,11 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
   const rCard = state.rival.hand.splice(rIdx, 1)[0];
 
   const prevTrump = state.trumpSuit;
+  const doubled = state.doubleStakes && state.player.ante >= 1;
+  if (doubled) {
+    state.player.ante -= 1;
+  }
+
   const pForcingBank = state.bankStakes || state.player.ante < pCard.cost;
   const pForged = !pForcingBank;
 
@@ -228,7 +293,7 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
   if (state.lastTrickSuit === pCard.suit) {
     nextChain = Math.min(4, state.chainCount + 1);
     pPower += nextChain;
-    pTags.push(`Chain x${nextChain} (+${nextChain})`);
+    pTags.push(`Chain x${nextChain}`);
   }
   state.chainCount = nextChain;
   state.player.peakChain = Math.max(state.player.peakChain, nextChain);
@@ -238,13 +303,17 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
     if (pCard.keyword === 'TRUMP' && pCard.suit === prevTrump) {
       pPower += 2;
       pTags.push('Resonance +2');
-    } else if (pCard.keyword === 'ECHO' && pTags.some((t) => t.startsWith('Chain'))) {
+    } else if (pCard.keyword === 'ECHO' && nextChain >= 2) {
       const echo = Math.ceil(pCard.rank / 2);
       pPower += echo;
       pTags.push(`Echo +${echo}`);
     }
   } else if (state.bankStakes) {
     pTags.push('Banked Stakes');
+  }
+
+  if (doubled) {
+    pTags.push('2x Gambit');
   }
 
   if (rForged) {
@@ -280,22 +349,18 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
     const baseGain = 3 + Math.min(4, Math.floor(diff / 2));
     const stakesBonus = state.bankStakes ? 2 : 0;
     const chainBonus = nextChain >= 2 ? 1 : 0;
-    prestigeSwing = baseGain + stakesBonus + chainBonus;
+    prestigeSwing = (baseGain + stakesBonus + chainBonus) * (doubled ? 2 : 1);
     state.player.prestige += prestigeSwing;
     state.player.tricksWon += 1;
-    if (diff >= 5) {
-      applyPrestigeHit(state.rival, 1);
-    }
+    if (diff >= 5) applyPrestigeHit(state.rival, 1);
   } else if (diff < 0) {
     winner = 'rival';
     const absDiff = Math.abs(diff);
     const baseGain = 3 + Math.min(4, Math.floor(absDiff / 2));
-    prestigeSwing = baseGain;
+    prestigeSwing = baseGain + (doubled ? 2 : 0);
     state.rival.prestige += prestigeSwing;
     state.rival.tricksWon += 1;
-    if (absDiff >= 5) {
-      applyPrestigeHit(state.player, 1);
-    }
+    if (absDiff >= 5) applyPrestigeHit(state.player, 1);
   } else {
     state.player.prestige += 1;
     state.rival.prestige += 1;
@@ -313,17 +378,7 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
   }
 
   state.discard.push(pCard, rCard);
-
-  // Refill hands & replenish Ante
-  if (state.deck.length < 2 && state.discard.length >= 4) {
-    const recycled = state.discard.splice(0, state.discard.length);
-    const rng = createRng((state.seed + state.turn * 7919) >>> 0);
-    for (let i = recycled.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(rng() * (i + 1));
-      [recycled[i], recycled[j]] = [recycled[j], recycled[i]];
-    }
-    state.deck.push(...recycled);
-  }
+  replenishDeck(state);
 
   if (state.deck.length > 0 && state.player.hand.length < HAND_SIZE) {
     state.player.hand.push(state.deck.shift());
@@ -334,6 +389,8 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
 
   state.player.ante = Math.min(state.maxAnte, state.player.ante + 1);
   state.rival.ante = Math.min(state.maxAnte, state.rival.ante + 1);
+  state.player.reservedThisTurn = false;
+  state.doubleStakes = false;
 
   const summary =
     winner === 'player'
@@ -352,12 +409,13 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
     rivalTags: rTags,
     winner,
     prestigeSwing,
+    doubled,
     trumpShifted,
     nextTrump: state.trumpSuit,
     summary,
   };
 
-  state.log.unshift(summary + (trumpShifted ? ` · Trump shifted to ${state.trumpSuit.toUpperCase()}!` : '.'));
+  state.log.unshift(summary + (trumpShifted ? ` · Trump → ${state.trumpSuit.toUpperCase()}!` : '.'));
   if (state.log.length > 6) state.log.length = 6;
 
   // Check end conditions
