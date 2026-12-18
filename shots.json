@@ -1,26 +1,26 @@
 [
   {
     "file": "screenshots/1-title.jpg",
-    "title": "Velvet Gambit — Luxury Parlor Title Screen",
+    "title": "Velvet Gambit — Collectible Parlor Title Screen",
     "viewport": [1280, 720],
-    "description": "Walnut-and-brass parlor table title screen with 5 bespoke illustrated suit cards, 3 illustrated rival portraits, 3 table modes, tactical rule pills, and PLAY DUEL CTA."
+    "description": "Walnut-and-brass parlor table title screen with 5 painterly full-frame illustrated cards with readable ability rules text, 3 illustrated rival portraits, 3 table modes, Parlor Relic selector, and PLAY DUEL CTA."
   },
   {
     "file": "screenshots/2-duel-table.jpg",
     "title": "Velvet Gambit — Mid-Match Tactical Duel",
     "viewport": [1280, 720],
-    "description": "Active duel vs Sable of Briar featuring embossed gold-foil card backs + telegraphed INTENT card, Clash Energy Arc, Synergy Chain x2, Reserve [E] slot, Double Stakes [D] toggle, Table Trump Resonance wheel, and 5 fanned illustrated cards."
+    "description": "Active duel vs Sable of Briar showing gold-foil card backs + telegraphed INTENT inside top frame, active Parlor Relics strip, Round/Tricks pill, Clash Energy Arc, Synergy Chain x2, Reserve [E], Double Stakes [D], Table Trump Resonance wheel, and 5 full-art cards with tactical tags."
   },
   {
     "file": "screenshots/3-victory.jpg",
-    "title": "Velvet Gambit — Victory Flourish",
+    "title": "Velvet Gambit — Compact Victory Banner",
     "viewport": [1280, 720],
-    "description": "Unblurred winning parlor table behind celebratory VICTORY banner with gold confetti, final Prestige (29 vs 5), Peak Chain x3, and PLAY AGAIN / NEXT RIVAL actions."
+    "description": "Sleek jewel-framed VICTORY banner over the center clash zone keeping both Rival's top hand and Player's 5 full-art cards crystal-clear with gold confetti and final score (29 vs 5)."
   },
   {
     "file": "screenshots/4-defeat.jpg",
-    "title": "Velvet Gambit — Defeat Recap",
+    "title": "Velvet Gambit — Compact Defeat Banner",
     "viewport": [1280, 720],
-    "description": "Unblurred table behind crimson-velvet DEFEAT banner vs Grandmaster Orin showing final Prestige (8 vs 31), trick summary, and REMATCH / NEW TABLE actions."
+    "description": "Sleek crimson-velvet DEFEAT banner vs Grandmaster Orin over the center clash zone keeping both hands completely visible with final score (8 vs 27) and REMATCH / NEW TABLE actions."
   }
 ]

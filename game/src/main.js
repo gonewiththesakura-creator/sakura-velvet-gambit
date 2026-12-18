@@ -1,10 +1,11 @@
 /**
- * Velvet Gambit — Entry controller wiring state, keyboard/mouse events, Reserve, Double Stakes, audio, and FX.
+ * Velvet Gambit — Entry controller wiring state, Relics, Reserve, Double Stakes, audio, and FX.
  */
 
 import { MODES, RIVALS, SUITS } from './cards.js';
 import { chooseRivalTelegraph } from './ai.js';
 import { soundEngine } from './audio.js';
+import { RELICS } from './relics.js';
 import { TableFxRenderer } from './renderer.js';
 import {
   createMatch,
@@ -27,6 +28,7 @@ const uiState = {
   screen: 'title',
   selectedRivalId: RIVALS[0].id,
   selectedModeId: MODES[0].id,
+  selectedRelicId: RELICS[0].id,
   match: createMatch({ seed: forcedSeed }),
   hoveredIndex: null,
   showRules: false,
@@ -37,10 +39,15 @@ function draw() {
   renderApp(root, uiState);
 }
 
-function startNewDuel(rivalId = uiState.selectedRivalId, modeId = uiState.selectedModeId) {
+function startNewDuel(
+  rivalId = uiState.selectedRivalId,
+  modeId = uiState.selectedModeId,
+  relicId = uiState.selectedRelicId,
+) {
   uiState.selectedRivalId = rivalId;
   uiState.selectedModeId = modeId;
-  uiState.match = createMatch({ rivalId, modeId, seed: forcedSeed });
+  uiState.selectedRelicId = relicId;
+  uiState.match = createMatch({ rivalId, modeId, relicId, seed: forcedSeed });
   uiState.screen = 'table';
   uiState.hoveredIndex = null;
   uiState.showRules = false;
@@ -60,7 +67,7 @@ function playHandCard(index) {
   const clash = uiState.match.lastClash;
   if (clash) {
     const suitColor = SUITS[clash.playerCard.suit]?.color ?? '#f6c453';
-    fx.burst(0.5, 0.44, suitColor, clash.winner === 'player' ? 28 : 16);
+    fx.burst(0.5, 0.44, suitColor, clash.winner === 'player' ? 26 : 14);
     if (clash.winner === 'player') {
       soundEngine.playClash(true);
     } else if (clash.winner === 'rival') {
@@ -72,10 +79,10 @@ function playHandCard(index) {
 
   if (uiState.match.phase === 'victory') {
     soundEngine.playVictory();
-    fx.burst(0.16, 0.25, '#f6c453', 44, true);
-    fx.burst(0.84, 0.25, '#34d399', 44, true);
-    fx.burst(0.18, 0.65, '#38bdf8', 32, true);
-    fx.burst(0.82, 0.65, '#f6c453', 32, true);
+    fx.burst(0.15, 0.3, '#f6c453', 42, true);
+    fx.burst(0.85, 0.3, '#34d399', 42, true);
+    fx.burst(0.2, 0.62, '#38bdf8', 30, true);
+    fx.burst(0.8, 0.62, '#f6c453', 30, true);
   } else if (uiState.match.phase === 'defeat') {
     soundEngine.playDefeat();
     fx.clearAll();
@@ -104,7 +111,9 @@ function triggerDoubleStakes() {
 }
 
 root.addEventListener('click', (event) => {
-  const target = event.target.closest('[data-action], [data-select-rival], [data-select-mode], [data-card-index]');
+  const target = event.target.closest(
+    '[data-action], [data-select-rival], [data-select-mode], [data-select-relic], [data-card-index]',
+  );
   if (!target) return;
 
   if (target.dataset.selectRival) {
@@ -121,6 +130,13 @@ root.addEventListener('click', (event) => {
     return;
   }
 
+  if (target.dataset.selectRelic) {
+    uiState.selectedRelicId = target.dataset.selectRelic;
+    soundEngine.playChipClink(920);
+    draw();
+    return;
+  }
+
   if (target.dataset.cardIndex !== undefined) {
     playHandCard(Number(target.dataset.cardIndex));
     return;
@@ -130,11 +146,11 @@ root.addEventListener('click', (event) => {
   if (action === 'start-duel') {
     startNewDuel();
   } else if (action === 'restart') {
-    startNewDuel(uiState.selectedRivalId, uiState.selectedModeId);
+    startNewDuel(uiState.selectedRivalId, uiState.selectedModeId, uiState.selectedRelicId);
   } else if (action === 'next-rival') {
     const idx = RIVALS.findIndex((r) => r.id === uiState.selectedRivalId);
     const next = RIVALS[(idx + 1) % RIVALS.length];
-    startNewDuel(next.id, uiState.selectedModeId);
+    startNewDuel(next.id, uiState.selectedModeId, uiState.selectedRelicId);
   } else if (action === 'to-title') {
     uiState.screen = 'title';
     uiState.showRules = false;
@@ -201,7 +217,7 @@ window.addEventListener('keydown', (event) => {
       soundEngine.playChipClink(uiState.match.bankStakes ? 660 : 940);
       draw();
     } else if (key === 'r') {
-      startNewDuel(uiState.selectedRivalId, uiState.selectedModeId);
+      startNewDuel(uiState.selectedRivalId, uiState.selectedModeId, uiState.selectedRelicId);
     }
   }
 });

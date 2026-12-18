@@ -1,5 +1,5 @@
 /**
- * Velvet Gambit — Match state, Reserve slot, Double Stakes gambit, trick resolution, and scoring.
+ * Velvet Gambit — Match state, Parlor Relics, Reserve slot, Double Stakes gambit, and trick resolution.
  */
 
 import {
@@ -10,6 +10,7 @@ import {
   RIVALS,
   SUIT_ORDER,
 } from './cards.js';
+import { getRelicConfig, pickRivalRelic, RELICS } from './relics.js';
 
 export const HAND_SIZE = 5;
 
@@ -22,9 +23,11 @@ export function getRivalConfig(rivalId) {
 }
 
 /** Create a fresh duel state ready for play. */
-export function createMatch({ rivalId = 'vesper', modeId = 'parlor', seed = null } = {}) {
+export function createMatch({ rivalId = 'vesper', modeId = 'parlor', relicId = RELICS[0].id, seed = null } = {}) {
   const mode = getModeConfig(modeId);
   const rival = getRivalConfig(rivalId);
+  const playerRelic = getRelicConfig(relicId);
+  const rivalRelic = pickRivalRelic(rival.id);
   const resolvedSeed =
     seed !== null ? seed : mode.id === 'daily' ? dailySeedNumber() : (Date.now() ^ 0x51a7b3) >>> 0;
   const rng = createRng(resolvedSeed);
@@ -39,6 +42,8 @@ export function createMatch({ rivalId = 'vesper', modeId = 'parlor', seed = null
     phase: 'playing', // 'playing' | 'victory' | 'defeat'
     modeId: mode.id,
     rivalId: rival.id,
+    playerRelicId: playerRelic.id,
+    rivalRelicId: rivalRelic.id,
     seed: resolvedSeed,
     targetPrestige: mode.targetPrestige,
     trumpBonus: mode.trumpBonus,
@@ -47,8 +52,8 @@ export function createMatch({ rivalId = 'vesper', modeId = 'parlor', seed = null
     trumpSuit,
     lastTrickSuit: null,
     chainCount: 0,
-    bankStakes: false, // false = FORGE SKILL, true = BANK STAKES
-    doubleStakes: false, // true = x2 Prestige swing on trick (costs 1 Ante)
+    bankStakes: false,
+    doubleStakes: false,
     player: {
       prestige: 5,
       ward: mode.startWard,
@@ -72,7 +77,7 @@ export function createMatch({ rivalId = 'vesper', modeId = 'parlor', seed = null
     discard: [],
     lastClash: null,
     log: [
-      `Table set vs ${rival.name}. Trump opens on ${trumpSuit.toUpperCase()}.`,
+      `${playerRelic.name} active · Trump opens on ${trumpSuit.toUpperCase()}.`,
     ],
   };
 }
@@ -130,6 +135,10 @@ export function toggleReserveSlot(state, handIndex = 0) {
     state.player.reservedThisTurn = true;
     state.log.unshift(`Swapped Reserve: brought ${prev.title} back to hand.`);
   }
+
+  if (state.playerRelicId === 'hourglass') {
+    state.player.ward = Math.min(12, state.player.ward + 1);
+  }
   if (state.log.length > 6) state.log.length = 6;
   return { ok: true };
 }
@@ -144,83 +153,63 @@ export function toggleDoubleStakes(state) {
   return state.doubleStakes;
 }
 
-/** Preview exact tactical breakdown for a candidate player card against Rival's telegraphed play. */
-export function evaluateCardPreview(state, card, bankStakes = state.bankStakes) {
+/** Compute strategic tag pill (without auto-solve arithmetic spoilers) for a card in hand. */
+export function getCardTacticalTag(state, card) {
   const rivalCard = state.rival.hand[state.rival.telegraphIndex] ?? state.rival.hand[0];
   const anteReserve = state.doubleStakes ? 1 : 0;
   const availableAnte = Math.max(0, state.player.ante - anteReserve);
-  const canForge = !bankStakes && availableAnte >= card.cost;
+  const canForge = !state.bankStakes && availableAnte >= card.cost;
 
-  let playerPower = card.rank;
+  const isTrump = card.suit === state.trumpSuit;
+  const isChain = Boolean(state.lastTrickSuit && card.suit === state.lastTrickSuit);
   const notes = [];
 
-  if (card.suit === state.trumpSuit) {
-    playerPower += state.trumpBonus;
-    notes.push(`Trump +${state.trumpBonus}`);
-  }
-  if (state.lastTrickSuit && card.suit === state.lastTrickSuit) {
-    const chainAdd = Math.min(4, state.chainCount + 1);
-    playerPower += chainAdd;
-    notes.push(`Chain +${chainAdd}`);
-  }
+  if (isTrump) notes.push(`Trump +${state.trumpBonus}`);
+  if (isChain) notes.push(`Chain x${Math.min(4, state.chainCount + 1)}`);
   if (canForge) {
-    if (card.keyword === 'TRUMP' && card.suit === state.trumpSuit) {
-      playerPower += 2;
-      notes.push('Resonance +2');
-    } else if (card.keyword === 'ECHO' && state.lastTrickSuit === card.suit) {
-      const echoBonus = Math.ceil(card.rank / 2);
-      playerPower += echoBonus;
-      notes.push(`Echo +${echoBonus}`);
-    } else if (card.keyword === 'WARD') {
-      notes.push('Ward +3');
-    } else if (card.keyword === 'SIPHON') {
-      notes.push('Siphon 2');
-    } else if (card.keyword === 'OVERTURN') {
-      notes.push('Shifts Trump');
-    }
-  } else if (bankStakes) {
-    notes.push('Bank +1 Ante · +2 Win');
+    if (card.keyword === 'TRUMP' && isTrump) notes.push('Resonance +2');
+    else if (card.keyword === 'ECHO' && isChain) notes.push(`Echo +${Math.ceil(card.rank / 2)}`);
+    else if (card.keyword === 'WARD') notes.push('Ward +3');
+    else if (card.keyword === 'SIPHON') notes.push('Siphon Drain');
+    else if (card.keyword === 'OVERTURN') notes.push('Shifts Trump');
+  } else if (state.bankStakes) {
+    notes.push('Bank +1 Ante');
   } else {
-    notes.push('Base Play');
+    notes.push('Low Ante');
   }
 
-  if (state.doubleStakes) {
-    notes.push('2x Gambit');
-  }
-
-  let rivalPower = rivalCard ? rivalCard.rank : 0;
-  if (rivalCard && rivalCard.suit === state.trumpSuit) {
-    rivalPower += state.trumpBonus;
-  }
-  if (rivalCard && state.rival.ante >= rivalCard.cost) {
-    if (rivalCard.keyword === 'TRUMP' && rivalCard.suit === state.trumpSuit) {
-      rivalPower += 2;
-    } else if (rivalCard.keyword === 'ECHO' && rivalCard.suit === state.trumpSuit) {
-      rivalPower += Math.ceil(rivalCard.rank / 2);
-    }
+  let badgeText = '';
+  let badgeTone = 'neutral';
+  if (isTrump && isChain) {
+    badgeText = `CHAIN x${Math.min(4, state.chainCount + 1)}`;
+    badgeTone = 'chain';
+  } else if (isTrump) {
+    badgeText = `TRUMP +${state.trumpBonus}`;
+    badgeTone = 'trump';
+  } else if (isChain) {
+    badgeText = `CHAIN x${Math.min(4, state.chainCount + 1)}`;
+    badgeTone = 'chain';
+  } else if (rivalCard && card.rank > rivalCard.rank && card.suit === rivalCard.suit) {
+    badgeText = 'COUNTER';
+    badgeTone = 'counter';
+  } else if (canForge) {
+    badgeText = card.keyword;
+    badgeTone = 'forge';
   }
 
   return {
-    playerPower,
-    rivalPower,
-    delta: playerPower - rivalPower,
+    badgeText,
+    badgeTone,
     canForge,
-    effectiveCost: canForge ? card.cost : 0,
     notes,
   };
 }
 
-/** Build a concise tactical HTML string for the hovered card preview bar. */
+/** Build concise tactical HTML string for the hovered card preview bar (no outcome spoilers). */
 export function formatPreviewLine(state, card) {
-  const preview = evaluateCardPreview(state, card);
-  const outcomeTag =
-    preview.delta > 0
-      ? `<span class="pv-win">WIN +${preview.delta}</span>`
-      : preview.delta < 0
-        ? `<span class="pv-loss">TRAIL ${preview.delta}</span>`
-        : '<span class="pv-tie">EVEN</span>';
-  const noteStr = preview.notes.length ? preview.notes.join(' · ') : 'Base Clash';
-  return `<b>${card.title}</b> (${preview.playerPower} vs ${preview.rivalPower} PWR · ${outcomeTag}) · ${noteStr}`;
+  const tac = getCardTacticalTag(state, card);
+  const modeNote = state.doubleStakes ? ' · <b>2x Gambit Active</b>' : '';
+  return `<b>${card.title}</b> (Rank ${card.rank} · Cost ${card.cost}) · ${tac.notes.join(' · ')}${modeNote}`;
 }
 
 /** Apply damage against Ward first, then Prestige. */
@@ -273,6 +262,14 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
     state.rival.ward = Math.min(12, state.rival.ward + 3);
   }
 
+  // Relic: Brass Astrolabe (+2 Ward on Solis Trump)
+  if (state.playerRelicId === 'astrolabe' && pCard.suit === 'solis' && prevTrump === 'solis') {
+    state.player.ward = Math.min(12, state.player.ward + 2);
+  }
+  if (state.rivalRelicId === 'astrolabe' && rCard.suit === 'solis' && prevTrump === 'solis') {
+    state.rival.ward = Math.min(12, state.rival.ward + 2);
+  }
+
   // Compute clash powers
   let pPower = pCard.rank;
   let rPower = rCard.rank;
@@ -286,6 +283,12 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
   if (rCard.suit === prevTrump) {
     rPower += state.trumpBonus;
     rTags.push(`Trump +${state.trumpBonus}`);
+  }
+
+  // Relic: Crimson Pendulum (+2 Power when trailing in Prestige)
+  if (state.playerRelicId === 'pendulum' && state.player.prestige < state.rival.prestige) {
+    pPower += 2;
+    pTags.push('Pendulum +2');
   }
 
   // Synergy Chain check for player
@@ -327,16 +330,18 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
     }
   }
 
-  // Siphon triggers
+  // Siphon triggers + Relic: Briar Signet (+1 drain)
   if (pForged && pCard.keyword === 'SIPHON') {
-    applyPrestigeHit(state.rival, 2);
+    const drain = 2 + (state.playerRelicId === 'thimble' ? 1 : 0);
+    applyPrestigeHit(state.rival, drain);
     state.player.ante = Math.min(state.maxAnte, state.player.ante + 1);
-    pTags.push('Siphon 2');
+    pTags.push(`Siphon ${drain}`);
   }
   if (rForged && rCard.keyword === 'SIPHON') {
-    applyPrestigeHit(state.player, 2);
+    const drain = 2 + (state.rivalRelicId === 'thimble' ? 1 : 0);
+    applyPrestigeHit(state.player, drain);
     state.rival.ante = Math.min(state.maxAnte, state.rival.ante + 1);
-    rTags.push('Siphon 2');
+    rTags.push(`Siphon ${drain}`);
   }
 
   // Trick outcome
@@ -353,6 +358,9 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
     state.player.prestige += prestigeSwing;
     state.player.tricksWon += 1;
     if (diff >= 5) applyPrestigeHit(state.rival, 1);
+    if (doubled && state.playerRelicId === 'ledger') {
+      state.player.ante = Math.min(state.maxAnte, state.player.ante + 1);
+    }
   } else if (diff < 0) {
     winner = 'rival';
     const absDiff = Math.abs(diff);
@@ -367,14 +375,20 @@ export function resolveTrick(state, playerCardIndex, chooseNextTelegraph) {
     prestigeSwing = 1;
   }
 
-  // Overturn shifts Trump for next trick
+  // Overturn shifts Trump for next trick + Relic: Lunar Compass (+1 Prestige)
   let trumpShifted = false;
   if (pForged && pCard.keyword === 'OVERTURN' && pCard.suit !== state.trumpSuit) {
     state.trumpSuit = pCard.suit;
     trumpShifted = true;
+    if (state.playerRelicId === 'compass') {
+      state.player.prestige += 1;
+    }
   } else if (rForged && rCard.keyword === 'OVERTURN' && rCard.suit !== state.trumpSuit) {
     state.trumpSuit = rCard.suit;
     trumpShifted = true;
+    if (state.rivalRelicId === 'compass') {
+      state.rival.prestige += 1;
+    }
   }
 
   state.discard.push(pCard, rCard);

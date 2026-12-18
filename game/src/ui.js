@@ -1,10 +1,18 @@
 /**
- * Velvet Gambit — DOM view composer for Title, Luxury Duel Table, Victory, and Defeat.
+ * Velvet Gambit — DOM view composer for Heroic Title, Parlor Duel Table, and Compact Outcome Banners.
  */
 
 import { createCard, KEYWORDS, MODES, RIVALS, SUIT_ORDER, SUITS } from './cards.js';
-import { evaluateCardPreview, formatPreviewLine, getModeConfig, getRivalConfig } from './rules.js';
-import { cardBackSvg, renderCardHtml, renderPrestigeChips, rivalPortraitSvg, suitEmblemSvg } from './renderer.js';
+import { getRelicConfig, RELICS } from './relics.js';
+import { formatPreviewLine, getCardTacticalTag, getModeConfig, getRivalConfig } from './rules.js';
+import {
+  cardBackSvg,
+  relicIconSvg,
+  renderCardHtml,
+  renderPrestigeChips,
+  rivalPortraitSvg,
+  suitEmblemSvg,
+} from './renderer.js';
 
 const SHOWCASE_CARDS = [
   createCard('solis', 9, 99),
@@ -15,10 +23,10 @@ const SHOWCASE_CARDS = [
 ];
 
 export function renderApp(root, uiState) {
-  const { screen, selectedRivalId, selectedModeId, match, hoveredIndex, showRules, muted } = uiState;
+  const { screen, selectedRivalId, selectedModeId, selectedRelicId, match, hoveredIndex, showRules, muted } = uiState;
 
   if (screen === 'title') {
-    root.innerHTML = renderTitleScreen(selectedRivalId, selectedModeId, muted);
+    root.innerHTML = renderTitleScreen(selectedRivalId, selectedModeId, selectedRelicId, muted);
     return;
   }
 
@@ -34,12 +42,12 @@ export function renderApp(root, uiState) {
   `;
 }
 
-function renderTitleScreen(selectedRivalId, selectedModeId, muted) {
+function renderTitleScreen(selectedRivalId, selectedModeId, selectedRelicId, muted) {
   const rivalCards = RIVALS.map((r) => {
     const active = r.id === selectedRivalId ? 'active' : '';
     return `<button type="button" class="rival-pick ${active}" data-select-rival="${r.id}">
       <div class="rival-pick-head">
-        ${rivalPortraitSvg(r.id, 42)}
+        ${rivalPortraitSvg(r.id, 36)}
         <div>
           <div class="rival-pick-name">${r.name}</div>
           <div class="rival-pick-title">${r.title}</div>
@@ -57,11 +65,22 @@ function renderTitleScreen(selectedRivalId, selectedModeId, muted) {
     </button>`;
   }).join('');
 
+  const relicPills = RELICS.slice(0, 4).map((rel) => {
+    const active = rel.id === selectedRelicId ? 'active' : '';
+    return `<button type="button" class="relic-pick ${active}" data-select-relic="${rel.id}" title="${rel.desc}">
+      ${relicIconSvg(rel.id, 24)}
+      <div class="relic-pick-txt">
+        <strong>${rel.name}</strong>
+        <span>${rel.short}</span>
+      </div>
+    </button>`;
+  }).join('');
+
   const mid = (SHOWCASE_CARDS.length - 1) / 2;
   const fanCards = SHOWCASE_CARDS.map((card, i) => {
     const offset = i - mid;
-    const angle = offset * 7.5;
-    const lift = Math.abs(offset) * 8;
+    const angle = offset * 7;
+    const lift = Math.abs(offset) * 7;
     return `<div class="showcase-slot" style="--tilt:${angle}deg;--lift:${lift}px">
       ${renderCardHtml(card, { isTrump: i === 2 })}
     </div>`;
@@ -75,27 +94,35 @@ function renderTitleScreen(selectedRivalId, selectedModeId, muted) {
 
     <div class="title-hero">
       <div class="title-crest">
-        <span class="crest-eyebrow">VELVET PARLOR · TACTICAL TRICK-AND-FORGE DUEL</span>
+        <span class="crest-eyebrow">VELVET PARLOR · COLLECTIBLE TRICK-AND-FORGE DUEL</span>
         <h1 class="crest-title">VELVET GAMBIT</h1>
-        <p class="crest-sub">Outsmart the Rival's telegraphed card, shift Table Trump, and risk Double Stakes on every clash.</p>
+        <p class="crest-sub">Read the Rival's Intent, wield Parlor Relics, shift Table Trump, and stake Double Gambits.</p>
       </div>
       <div class="showcase-fan">${fanCards}</div>
     </div>
 
     <div class="title-controls">
-      <div class="selector-group">
-        <div class="selector-label">CHOOSE RIVAL</div>
-        <div class="rival-grid">${rivalCards}</div>
+      <div class="controls-row">
+        <div class="selector-group">
+          <div class="selector-label">CHOOSE RIVAL</div>
+          <div class="rival-grid">${rivalCards}</div>
+        </div>
       </div>
-      <div class="selector-group">
-        <div class="selector-label">TABLE MODE</div>
-        <div class="mode-grid">${modePills}</div>
+      <div class="controls-split">
+        <div class="selector-group">
+          <div class="selector-label">TABLE MODE</div>
+          <div class="mode-grid">${modePills}</div>
+        </div>
+        <div class="selector-group">
+          <div class="selector-label">PARLOR RELIC</div>
+          <div class="relic-grid">${relicPills}</div>
+        </div>
       </div>
       <div class="title-bottom-bar">
         <div class="rule-pills">
-          <span class="rule-pill"><b>Match Trump</b> +4 Clash Power</span>
-          <span class="rule-pill"><b>Reserve [E]</b> Hold &amp; Swap Card</span>
-          <span class="rule-pill"><b>Double Stakes [D]</b> 2x Prestige Swing</span>
+          <span class="rule-pill"><b>Match Trump</b> +4 Power</span>
+          <span class="rule-pill"><b>Reserve [E]</b> Hold &amp; Swap</span>
+          <span class="rule-pill"><b>2x Stakes [D]</b> Double Swing</span>
           <span class="rule-pill"><b>Keys 1–5</b> Play Card</span>
         </div>
         <button type="button" class="play-duel-btn" data-action="start-duel">PLAY DUEL</button>
@@ -125,11 +152,11 @@ function renderTopHud(match, muted) {
   return `<header class="top-hud">
     <div class="rival-identity">
       <div class="rival-avatar" style="--accent:${rival.accent}">
-        ${rivalPortraitSvg(rival.id, 46)}
+        ${rivalPortraitSvg(rival.id, 44)}
       </div>
       <div class="rival-meta">
         <div class="rival-name">${rival.name}</div>
-        <div class="rival-sub">${rival.title} · Turn ${match.turn}</div>
+        <div class="rival-sub">${rival.title} · Round ${match.turn}</div>
       </div>
       <div class="stat-badges">
         <div class="stat-badge prestige">
@@ -165,6 +192,8 @@ function renderTopHud(match, muted) {
 
 function renderArena(match) {
   const trump = SUITS[match.trumpSuit] ?? SUITS.solis;
+  const pRelic = getRelicConfig(match.playerRelicId);
+  const rRelic = getRelicConfig(match.rivalRelicId);
   const last = match.lastClash;
   const chainHot = match.chainCount >= 2;
   const chainText = chainHot
@@ -175,40 +204,58 @@ function renderArena(match) {
 
   const wheelSuits = SUIT_ORDER.map((sid) => {
     const active = sid === match.trumpSuit ? 'active' : '';
-    return `<span class="wheel-pip ${active}" title="${SUITS[sid].name}">${suitEmblemSvg(sid, 18)}</span>`;
+    return `<span class="wheel-pip ${active}" title="${SUITS[sid].name}">${suitEmblemSvg(sid, 16)}</span>`;
   }).join('');
 
-  const energyArc = `<svg class="clash-arc-svg" viewBox="0 0 180 48" aria-hidden="true">
-    <path d="M10 30 Q90 4 170 30" fill="none" stroke="#f6c453" stroke-width="2.5" stroke-dasharray="6 4" stroke-opacity="0.85"/>
-    <path d="M10 32 Q90 12 170 32" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-opacity="0.75"/>
+  const energyArc = `<svg class="clash-arc-svg" viewBox="0 0 180 42" aria-hidden="true">
+    <path d="M10 28 Q90 4 170 28" fill="none" stroke="#f6c453" stroke-width="2.4" stroke-dasharray="6 4" stroke-opacity="0.88"/>
+    <path d="M10 31 Q90 12 170 31" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.78"/>
   </svg>`;
+
+  const arenaStatusStrip = `<div class="arena-status-strip">
+    <div class="relic-chip player" title="${pRelic.desc}">
+      ${relicIconSvg(pRelic.id, 20)}
+      <span><b>YOUR RELIC:</b> ${pRelic.name} (${pRelic.short})</span>
+    </div>
+    <div class="trick-pips-pill">Round ${match.turn} · Tricks ${match.player.tricksWon}–${match.rival.tricksWon}</div>
+    <div class="relic-chip rival" title="${rRelic.desc}">
+      ${relicIconSvg(rRelic.id, 20)}
+      <span><b>RIVAL:</b> ${rRelic.name}</span>
+    </div>
+  </div>`;
 
   const clashStage = last
     ? `<div class="clash-stage ${chainHot ? 'chain-glow' : ''}">
-        <div class="clash-slot">
-          <div class="clash-owner">YOU · <b>${last.playerPower} PWR</b></div>
-          ${renderCardHtml(last.playerCard, { compact: true, extraClass: last.winner === 'player' ? 'clash-win' : '' })}
-          <div class="clash-tags">${last.playerTags.slice(0, 3).join(' · ')}</div>
-        </div>
-        <div class="clash-vs">
-          ${energyArc}
-          <div class="vs-orb">VS</div>
-          <div class="clash-banner ${last.winner}">${last.summary}</div>
-        </div>
-        <div class="clash-slot">
-          <div class="clash-owner">RIVAL · <b>${last.rivalPower} PWR</b></div>
-          ${renderCardHtml(last.rivalCard, { compact: true, extraClass: last.winner === 'rival' ? 'clash-win' : '' })}
-          <div class="clash-tags">${last.rivalTags.slice(0, 3).join(' · ')}</div>
+        ${arenaStatusStrip}
+        <div class="clash-duel-row">
+          <div class="clash-slot">
+            <div class="clash-owner">YOU · <b>${last.playerPower} PWR</b></div>
+            ${renderCardHtml(last.playerCard, { compact: true, extraClass: last.winner === 'player' ? 'clash-win' : '' })}
+            <div class="clash-tags">${last.playerTags.slice(0, 3).join(' · ')}</div>
+          </div>
+          <div class="clash-vs">
+            ${energyArc}
+            <div class="vs-orb">VS</div>
+            <div class="clash-banner ${last.winner}">${last.summary}</div>
+          </div>
+          <div class="clash-slot">
+            <div class="clash-owner">RIVAL · <b>${last.rivalPower} PWR</b></div>
+            ${renderCardHtml(last.rivalCard, { compact: true, extraClass: last.winner === 'rival' ? 'clash-win' : '' })}
+            <div class="clash-tags">${last.rivalTags.slice(0, 3).join(' · ')}</div>
+          </div>
         </div>
       </div>`
     : `<div class="clash-stage empty">
-        <div class="empty-socket">YOUR PLAY</div>
-        <div class="clash-vs">
-          ${energyArc}
-          <div class="vs-orb">VS</div>
-          <div class="clash-banner">Play a card (1–5) to counter Rival Intent</div>
+        ${arenaStatusStrip}
+        <div class="clash-duel-row">
+          <div class="empty-socket">YOUR PLAY</div>
+          <div class="clash-vs">
+            ${energyArc}
+            <div class="vs-orb">VS</div>
+            <div class="clash-banner">Play a card (1–5) to counter Rival Intent</div>
+          </div>
+          <div class="empty-socket">RIVAL INTENT</div>
         </div>
-        <div class="empty-socket">RIVAL INTENT</div>
       </div>`;
 
   return `<main class="felt-arena">
@@ -222,7 +269,7 @@ function renderArena(match) {
       </div>
       <div class="trump-medallion" style="--suit:${trump.color};--suit-deep:${trump.deep}">
         <div class="trump-main">
-          ${suitEmblemSvg(trump.id, 34)}
+          ${suitEmblemSvg(trump.id, 32)}
           <div class="trump-text">
             <span class="trump-k">TABLE TRUMP</span>
             <strong class="trump-v">${trump.name.toUpperCase()} (+${match.trumpBonus})</strong>
@@ -263,17 +310,17 @@ function renderPlayerZone(match, hoveredIndex) {
 
   const cardsHtml = match.player.hand
     .map((card, i) => {
-      const preview = evaluateCardPreview(match, card);
+      const tactical = getCardTacticalTag(match, card);
       const offset = i - mid;
-      const tilt = offset * 3.5;
-      const arch = Math.abs(offset) * 4.5;
+      const tilt = offset * 3.2;
+      const arch = Math.abs(offset) * 4;
       return `<div class="hand-slot ${hoveredIndex === i ? 'hovered' : ''}" style="--tilt:${tilt}deg;--arch:${arch}px">
         <span class="hotkey-cap">${i + 1}</span>
         ${renderCardHtml(card, {
           interactive: match.phase === 'playing',
           index: i,
           isTrump: card.suit === match.trumpSuit,
-          preview,
+          tactical,
         })}
       </div>`;
     })
@@ -284,7 +331,7 @@ function renderPlayerZone(match, hoveredIndex) {
     ? `<button type="button" class="reserve-slot filled ${match.player.reservedThisTurn ? 'locked' : ''}" data-action="hold-reserve" title="Swap Reserve with hovered/first card (E)">
         <span class="reserve-head">RESERVE [E]</span>
         <span class="reserve-card-mini">
-          ${suitEmblemSvg(reserveCard.suit, 18)}
+          ${suitEmblemSvg(reserveCard.suit, 20)}
           <b>${reserveCard.rank}</b>
           <span>${reserveCard.title}</span>
         </span>
@@ -343,34 +390,32 @@ function renderPlayerZone(match, hoveredIndex) {
   </section>`;
 }
 
+/** Compact non-blocking outcome banner over the center Clash Zone so top & bottom hands remain sharp. */
 function renderOutcomeBanner(match, isVictory) {
   const rival = getRivalConfig(match.rivalId);
   const subtitle = isVictory ? rival.tauntLoss : rival.tauntWin;
   return `<div class="outcome-backdrop ${isVictory ? 'victory' : 'defeat'}" role="dialog" aria-modal="true">
-    <div class="outcome-card">
-      <div class="outcome-crest">${isVictory ? 'CROWN CLAIMED' : 'STAKES FORFEIT'}</div>
-      <h2 class="outcome-title">${isVictory ? 'VICTORY' : 'DEFEAT'}</h2>
-      <p class="outcome-quote">“${subtitle}”</p>
+    <div class="outcome-banner">
+      <div class="outcome-top-row">
+        <span class="outcome-crest">${isVictory ? 'CROWN CLAIMED' : 'STAKES FORFEIT'}</span>
+        <span class="outcome-pill-stats">Tricks ${match.player.tricksWon}–${match.rival.tricksWon} · Peak Chain x${Math.max(1, match.player.peakChain)} · Round ${match.turn}</span>
+      </div>
 
-      <div class="outcome-scores">
+      <div class="outcome-mid-row">
         <div class="score-box player">
-          <span>YOUR PRESTIGE</span>
+          <span>YOU</span>
           <strong>${match.player.prestige}</strong>
-          <small>Target ${match.targetPrestige}</small>
         </div>
-        <div class="score-divider">VS</div>
+
+        <div class="outcome-center-title">
+          <h2 class="outcome-title">${isVictory ? 'VICTORY' : 'DEFEAT'}</h2>
+          <p class="outcome-quote">“${subtitle}”</p>
+        </div>
+
         <div class="score-box rival">
           <span>${rival.name.toUpperCase()}</span>
           <strong>${match.rival.prestige}</strong>
-          <small>Ward ${match.rival.ward}</small>
         </div>
-      </div>
-
-      <div class="outcome-stats">
-        <div><span>Tricks Won</span><b>${match.player.tricksWon}</b></div>
-        <div><span>Peak Chain</span><b>x${Math.max(1, match.player.peakChain)}</b></div>
-        <div><span>Stakes Banked</span><b>${match.player.stakesBanked}</b></div>
-        <div><span>Turns</span><b>${match.turn}</b></div>
       </div>
 
       <div class="outcome-actions">

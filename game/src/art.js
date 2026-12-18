@@ -1,9 +1,16 @@
 /**
- * Velvet Gambit — Bespoke layered SVG card artwork, suit emblems, rival portraits,
- * and embossed gold-foil card backs (100% offline, zero external assets).
+ * Velvet Gambit — Painterly full-frame SVG card artwork, high-contrast suit emblems,
+ * embossed gold-foil card backs, and bespoke Rival portraits.
  */
 
 import { SUITS } from './cards.js';
+
+const PAINTED_BACKDROPS = {
+  solis: ['#3d270f', '#241608', '#f6c453'],
+  chalice: ['#113352', '#091b2e', '#38bdf8'],
+  briar: ['#3f1120', '#200810', '#fb7185'],
+  nocturne: ['#261647', '#110924', '#c084fc'],
+};
 
 /** High-contrast geometric suit emblem for corners, medallions, and badges. */
 export function suitEmblemSvg(suitId, size = 24, className = '') {
@@ -43,78 +50,79 @@ export function suitEmblemSvg(suitId, size = 24, className = '') {
   </svg>`;
 }
 
-/** Rich layered SVG centerpiece illustration tailored by suit & rank tier. */
+/** Painted full-frame artwork window with atmospheric sky/depth and layered gold/gemstone vector motifs. */
 export function cardIllustrationSvg(card) {
   const s = SUITS[card.suit] ?? SUITS.solis;
+  const [skyTop, skyBot, glow] = PAINTED_BACKDROPS[card.suit] ?? PAINTED_BACKDROPS.solis;
   const uid = card.uid.replace(/[^a-zA-Z0-9_-]/g, '');
-  const tier = card.rank >= 8 ? 'royal' : card.rank >= 5 ? 'adept' : 'initiate';
+  const isRoyal = card.rank >= 8;
 
-  const halo =
-    tier === 'royal'
-      ? `<circle cx="60" cy="56" r="46" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-dasharray="5 3" stroke-opacity="0.72"/>
-         <circle cx="60" cy="56" r="39" fill="none" stroke="${s.deep}" stroke-width="1" stroke-opacity="0.45"/>`
-      : tier === 'adept'
-        ? `<circle cx="60" cy="56" r="42" fill="none" stroke="${s.color}" stroke-width="1.3" stroke-dasharray="3 4" stroke-opacity="0.55"/>`
-        : `<circle cx="60" cy="56" r="38" fill="none" stroke="${s.color}" stroke-width="1.1" stroke-opacity="0.35"/>`;
-
-  let body = '';
+  let scene = '';
   if (card.suit === 'solis') {
-    body = `
-      <ellipse cx="60" cy="56" rx="41" ry="18" transform="rotate(-24 60 56)" fill="none" stroke="${s.deep}" stroke-width="1.5" stroke-opacity="0.55"/>
-      <ellipse cx="60" cy="56" rx="41" ry="18" transform="rotate(24 60 56)" fill="none" stroke="${s.color}" stroke-width="1.7" stroke-opacity="0.8"/>
-      <circle cx="60" cy="56" r="24" fill="none" stroke="${s.deep}" stroke-width="1.6" stroke-opacity="0.65"/>
-      <path d="M60 14 L65 30 L55 30 Z M60 98 L65 82 L55 82 Z M18 56 L34 51 L34 61 Z M102 56 L86 51 L86 61 Z
-               M29 25 L43 34 L36 41 Z M91 87 L77 78 L84 71 Z M91 25 L84 41 L77 34 Z M29 87 L36 71 L43 78 Z"
-            fill="${s.color}" stroke="${s.deep}" stroke-width="1"/>
-      <circle cx="60" cy="56" r="15" fill="url(#rad-${uid})" stroke="${s.deep}" stroke-width="2"/>
-      <circle cx="60" cy="56" r="7" fill="#fffbeb" stroke="${s.deep}" stroke-width="1.2"/>
-      ${tier === 'royal' ? `<polygon points="44,24 50,14 60,21 70,14 76,24" fill="${s.color}" stroke="${s.deep}" stroke-width="1.4"/>` : ''}
+    scene = `
+      <path d="M0 78 Q60 62 120 78 L120 90 L0 90 Z" fill="#1b1106" opacity="0.88"/>
+      <ellipse cx="60" cy="46" rx="44" ry="16" transform="rotate(-20 60 46)" fill="none" stroke="#fde68a" stroke-width="1.4" stroke-opacity="0.72"/>
+      <ellipse cx="60" cy="46" rx="44" ry="16" transform="rotate(20 60 46)" fill="none" stroke="#f6c453" stroke-width="1.6" stroke-opacity="0.88"/>
+      <path d="M60 8 L64.5 23 L55.5 23 Z M60 84 L64.5 69 L55.5 69 Z M20 46 L35 41.5 L35 50.5 Z M100 46 L85 41.5 L85 50.5 Z
+               M31 18 L43 26 L37 32 Z M89 74 L77 66 L83 60 Z M89 18 L83 32 L77 26 Z M31 74 L37 60 L43 66 Z"
+            fill="#f6c453" stroke="#92400e" stroke-width="0.9"/>
+      <circle cx="60" cy="46" r="15.5" fill="url(#gem-${uid})" stroke="#fef3c7" stroke-width="1.8"/>
+      <circle cx="60" cy="46" r="7" fill="#fffbeb"/>
+      ${isRoyal ? `<polygon points="44,16 50,7 60,14 70,7 76,16" fill="#fde68a" stroke="#b47814" stroke-width="1.2"/>` : ''}
     `;
   } else if (card.suit === 'chalice') {
-    body = `
-      <path d="M22 72 Q40 60 60 72 T98 72" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-opacity="0.7"/>
-      <path d="M26 81 Q43 71 60 81 T94 81" fill="none" stroke="${s.deep}" stroke-width="1.8" stroke-opacity="0.5"/>
-      <circle cx="60" cy="34" r="14" fill="#e0f2fe" fill-opacity="0.75" stroke="${s.color}" stroke-width="1.4"/>
-      <path d="M36 30 H84 L77 56 C74 66 67 72 60 73 C53 72 46 66 43 56 Z" fill="url(#rad-${uid})" stroke="${s.deep}" stroke-width="2.1"/>
-      <path d="M41 42 Q50 37 60 42 T79 42" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/>
-      <rect x="55.5" y="72.5" width="9" height="14" rx="2" fill="${s.color}" stroke="${s.deep}" stroke-width="1.6"/>
-      <path d="M42 91 H78 L73 85 H47 Z" fill="${s.color}" stroke="${s.deep}" stroke-width="1.8"/>
-      <circle cx="60" cy="54" r="4.5" fill="#f0f9ff" stroke="${s.deep}" stroke-width="1.1"/>
+    scene = `
+      <circle cx="60" cy="24" r="14" fill="#bae6fd" fill-opacity="0.88" stroke="#e0f2fe" stroke-width="1.2"/>
+      <path d="M0 64 Q30 54 60 64 T120 64 L120 90 L0 90 Z" fill="#072238" opacity="0.85"/>
+      <path d="M0 72 Q32 64 60 72 T120 72" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-opacity="0.75"/>
+      <path d="M36 22 H84 L77 48 C74 58 67 63 60 64 C53 63 46 58 43 48 Z" fill="url(#gem-${uid})" stroke="#e0f2fe" stroke-width="1.8"/>
+      <path d="M41 34 Q50 29 60 34 T79 34" fill="none" stroke="#f0f9ff" stroke-width="2" stroke-linecap="round"/>
+      <rect x="55.5" y="63.5" width="9" height="13" rx="2" fill="#38bdf8" stroke="#0369a1" stroke-width="1.4"/>
+      <path d="M42 81 H78 L73 75 H47 Z" fill="#7dd3fc" stroke="#0369a1" stroke-width="1.4"/>
+      <circle cx="60" cy="45" r="4.5" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.2"/>
     `;
   } else if (card.suit === 'briar') {
-    body = `
-      <path d="M28 84 C36 62 42 40 60 20 C78 40 84 62 92 84" fill="none" stroke="${s.deep}" stroke-width="2.2" stroke-opacity="0.55"/>
-      <path d="M46 18 L55 56 L40 88 L35 56 Z" fill="${s.color}" fill-opacity="0.35" stroke="${s.deep}" stroke-width="1.4" transform="rotate(-14 60 56)"/>
-      <path d="M74 18 L85 56 L80 88 L65 56 Z" fill="${s.color}" fill-opacity="0.35" stroke="${s.deep}" stroke-width="1.4" transform="rotate(14 60 56)"/>
-      <path d="M60 12 L71 50 L60 96 L49 50 Z" fill="url(#rad-${uid})" stroke="${s.deep}" stroke-width="2.1"/>
-      <path d="M60 22 L66 50 L60 84 L54 50 Z" fill="#ffe4e6"/>
-      <path d="M36 56 L60 44 L84 56 L60 68 Z" fill="${s.color}" stroke="${s.deep}" stroke-width="1.8"/>
-      <circle cx="60" cy="56" r="5" fill="#881337" stroke="#fecdd3" stroke-width="1.2"/>
+    scene = `
+      <path d="M10 86 C26 56 38 30 60 12 C82 30 94 56 110 86" fill="none" stroke="#fda4af" stroke-width="1.6" stroke-opacity="0.45"/>
+      <path d="M44 14 L54 48 L39 80 L34 48 Z" fill="#fb7185" fill-opacity="0.42" stroke="#fecdd3" stroke-width="1.1" transform="rotate(-15 60 46)"/>
+      <path d="M76 14 L86 48 L81 80 L66 48 Z" fill="#fb7185" fill-opacity="0.42" stroke="#fecdd3" stroke-width="1.1" transform="rotate(15 60 46)"/>
+      <path d="M60 7 L71 42 L60 85 L49 42 Z" fill="url(#gem-${uid})" stroke="#ffe4e6" stroke-width="1.8"/>
+      <path d="M60 16 L65.5 42 L60 72 L54.5 42 Z" fill="#fff1f2"/>
+      <path d="M34 46 L60 35 L86 46 L60 57 Z" fill="#e11d48" stroke="#fecdd3" stroke-width="1.5"/>
+      <circle cx="60" cy="46" r="5" fill="#881337" stroke="#ffe4e6" stroke-width="1.3"/>
     `;
   } else {
-    body = `
-      <circle cx="34" cy="28" r="2.2" fill="${s.color}"/>
-      <circle cx="88" cy="30" r="2" fill="${s.color}"/>
-      <circle cx="28" cy="72" r="1.8" fill="${s.color}"/>
-      <circle cx="90" cy="76" r="2.4" fill="${s.color}"/>
-      <path d="M34 28 L60 56 L88 30 M28 72 L60 56 L90 76" stroke="${s.color}" stroke-width="1" stroke-dasharray="2 3" stroke-opacity="0.55"/>
-      <path d="M72 20 A30 30 0 1 0 88 72 A23 23 0 1 1 72 20 Z" fill="url(#rad-${uid})" stroke="${s.deep}" stroke-width="2.1"/>
-      <path d="M56 38 L70 50 L65 70 L47 70 L42 50 Z" fill="#2e1065" fill-opacity="0.82" stroke="${s.color}" stroke-width="1.6"/>
-      <polygon points="75,34 78,41 85,42 80,47 81,54 75,50 69,54 70,47 65,42 72,41" fill="#f3e8ff" stroke="${s.deep}" stroke-width="1.1"/>
-      <circle cx="56" cy="54" r="5.5" fill="#e9d5ff" stroke="${s.deep}" stroke-width="1.2"/>
+    scene = `
+      <circle cx="22" cy="18" r="1.8" fill="#e9d5ff"/><circle cx="96" cy="20" r="2" fill="#f3e8ff"/>
+      <circle cx="18" cy="64" r="1.5" fill="#c084fc"/><circle cx="102" cy="68" r="1.9" fill="#e9d5ff"/>
+      <circle cx="42" cy="14" r="1.2" fill="#fff"/><circle cx="80" cy="76" r="1.4" fill="#fff"/>
+      <path d="M22 18 L60 46 L96 20 M18 64 L60 46 L102 68" stroke="#c084fc" stroke-width="0.9" stroke-dasharray="2 3" stroke-opacity="0.55"/>
+      <path d="M72 13 A28 28 0 1 0 87 63 A21 21 0 1 1 72 13 Z" fill="url(#gem-${uid})" stroke="#f3e8ff" stroke-width="1.8"/>
+      <path d="M56 31 L70 43 L65 62 L47 62 L42 43 Z" fill="#2e1065" fill-opacity="0.88" stroke="#e9d5ff" stroke-width="1.4"/>
+      <polygon points="76,27 79,34 86,35 81,40 82,47 76,43 70,47 71,40 66,35 73,34" fill="#fef3c7" stroke="#7e22ce" stroke-width="1"/>
+      <circle cx="56" cy="47" r="5" fill="#e9d5ff"/>
     `;
   }
 
-  return `<svg class="card-art-svg" viewBox="0 0 120 112" aria-hidden="true">
+  return `<svg class="card-art-svg" viewBox="0 0 120 90" aria-hidden="true">
     <defs>
-      <radialGradient id="rad-${uid}" cx="45%" cy="40%" r="60%">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
-        <stop offset="45%" stop-color="${s.color}" stop-opacity="0.95"/>
+      <linearGradient id="sky-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${skyTop}"/>
+        <stop offset="100%" stop-color="${skyBot}"/>
+      </linearGradient>
+      <radialGradient id="aura-${uid}" cx="50%" cy="46%" r="55%">
+        <stop offset="0%" stop-color="${glow}" stop-opacity="0.38"/>
+        <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="gem-${uid}" cx="42%" cy="38%" r="62%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+        <stop offset="48%" stop-color="${s.color}" stop-opacity="0.98"/>
         <stop offset="100%" stop-color="${s.deep}" stop-opacity="1"/>
       </radialGradient>
     </defs>
-    ${halo}
-    ${body}
+    <rect x="0" y="0" width="120" height="90" rx="6" fill="url(#sky-${uid})"/>
+    <rect x="0" y="0" width="120" height="90" rx="6" fill="url(#aura-${uid})"/>
+    ${scene}
   </svg>`;
 }
 
@@ -123,7 +131,7 @@ export function cardBackSvg() {
   return `<svg class="card-back-svg" viewBox="0 0 70 100" aria-hidden="true">
     <defs>
       <pattern id="herring" width="10" height="10" patternUnits="userSpaceOnUse">
-        <path d="M0 5 L5 0 L10 5 L5 10 Z" fill="none" stroke="#d4a64a" stroke-opacity="0.24" stroke-width="0.9"/>
+        <path d="M0 5 L5 0 L10 5 L5 10 Z" fill="none" stroke="#d4a64a" stroke-opacity="0.28" stroke-width="0.9"/>
       </pattern>
     </defs>
     <rect x="3" y="3" width="64" height="94" rx="7" fill="#092d20" stroke="#f6c453" stroke-width="2"/>

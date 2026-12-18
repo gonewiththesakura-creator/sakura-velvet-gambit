@@ -4,16 +4,17 @@
 
 import { cardBackSvg, cardIllustrationSvg, rivalPortraitSvg, suitEmblemSvg } from './art.js';
 import { KEYWORDS, SUITS } from './cards.js';
+import { relicIconSvg } from './relics.js';
 
-export { cardBackSvg, rivalPortraitSvg, suitEmblemSvg };
+export { cardBackSvg, relicIconSvg, rivalPortraitSvg, suitEmblemSvg };
 
-/** Build full HTML markup for a richly illustrated Velvet Gambit card face. */
+/** Build full HTML markup for a collectible Velvet Gambit card face with painted art & rules text. */
 export function renderCardHtml(card, options = {}) {
   const {
     interactive = false,
     index = 0,
     isTrump = false,
-    preview = null,
+    tactical = null,
     compact = false,
     badgeLabel = '',
     extraClass = '',
@@ -26,37 +27,40 @@ export function renderCardHtml(card, options = {}) {
     ? `type="button" data-card-index="${index}" aria-label="${card.title}, ${s.name} rank ${card.rank}, cost ${card.cost}, ${kw.label}"`
     : '';
 
-  const deltaPill = preview
-    ? `<span class="card-delta ${preview.delta > 0 ? 'win' : preview.delta < 0 ? 'loss' : 'tie'}">${preview.delta > 0 ? `+${preview.delta} WIN` : preview.delta < 0 ? `${preview.delta} LOSS` : 'TIE'}</span>`
-    : '';
-
   const topRibbon = badgeLabel
     ? `<span class="card-ribbon">${badgeLabel}</span>`
     : isTrump
       ? `<span class="card-ribbon trump">TRUMP</span>`
       : '';
 
+  const tacPill =
+    tactical && tactical.badgeText
+      ? `<span class="card-tac tone-${tactical.badgeTone}">${tactical.badgeText}</span>`
+      : '';
+
+  const rulesLine = compact ? '' : `<div class="card-rules">${kw.cardText}</div>`;
+
   return `<${tag} class="vg-card suit-${card.suit} ${compact ? 'compact' : ''} ${isTrump ? 'is-trump' : ''} ${extraClass}" style="--suit:${s.color};--suit-deep:${s.deep};--suit-soft:${s.soft}" ${attrs}>
     ${topRibbon}
-    ${deltaPill}
+    ${tacPill}
     <div class="card-inner">
-      <div class="card-filigree" aria-hidden="true"></div>
       <div class="card-top">
         <div class="card-rank-wrap">
           <span class="card-rank">${card.rank}</span>
-          ${suitEmblemSvg(card.suit, compact ? 16 : 20, 'corner-suit')}
+          ${suitEmblemSvg(card.suit, compact ? 15 : 18, 'corner-suit')}
         </div>
         <div class="card-cost" title="Ante Cost: ${card.cost}">
           <span class="cost-gem"></span>
           <span>${card.cost}</span>
         </div>
       </div>
-      <div class="card-art">
+      <div class="card-art-window">
         ${cardIllustrationSvg(card)}
       </div>
       <div class="card-footer">
         <div class="card-title">${card.title}</div>
         <div class="card-kw" style="--kw:${kw.color}">${kw.label}</div>
+        ${rulesLine}
       </div>
     </div>
   </${tag}>`;
@@ -88,14 +92,14 @@ export class TableFxRenderer {
 
   initMotes() {
     this.motes = [];
-    for (let i = 0; i < 22; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       this.motes.push({
         x: Math.random(),
         y: Math.random(),
-        r: 1 + Math.random() * 1.6,
-        vx: (Math.random() - 0.5) * 0.007,
-        vy: -0.005 - Math.random() * 0.009,
-        alpha: 0.1 + Math.random() * 0.18,
+        r: 1 + Math.random() * 1.5,
+        vx: (Math.random() - 0.5) * 0.006,
+        vy: -0.005 - Math.random() * 0.008,
+        alpha: 0.1 + Math.random() * 0.16,
       });
     }
   }
@@ -124,12 +128,12 @@ export class TableFxRenderer {
       : [color, '#fef3c7'];
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-      const speed = (confetti ? 110 : 75) + Math.random() * 195;
+      const speed = (confetti ? 110 : 70) + Math.random() * 190;
       this.particles.push({
         x: cx,
         y: cy,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - (confetti ? 80 : 30),
+        vy: Math.sin(angle) * speed - (confetti ? 75 : 28),
         w: confetti ? 4 + Math.random() * 5 : 2 + Math.random() * 3,
         h: confetti ? 3 + Math.random() * 4 : 2 + Math.random() * 3,
         rot: Math.random() * Math.PI * 2,
@@ -175,7 +179,7 @@ export class TableFxRenderer {
         this.particles.splice(i, 1);
         continue;
       }
-      p.vy += (p.confetti ? 210 : 250) * dt;
+      p.vy += (p.confetti ? 200 : 240) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.rot += p.vrot * dt;
