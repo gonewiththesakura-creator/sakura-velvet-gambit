@@ -6,6 +6,7 @@
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   buildDossier,
   htmlFacts,
@@ -113,16 +114,22 @@ function validateVelvetGambit(rootDir: string): void {
 }
 
 function handIn(): void {
-  const repoRoot = resolve('.');
+  const repoRoot = fileURLToPath(new URL('.', import.meta.url));
   const outDir = resolve(process.env.MAKEFUN_OUTPUT_DIR || '/output');
 
   validateVelvetGambit(repoRoot);
 
   mkdirSync(outDir, { recursive: true });
   for (const sub of ['game', 'screenshots']) {
+    const src = join(repoRoot, sub);
     const dest = join(outDir, sub);
-    rmSync(dest, { recursive: true, force: true });
-    cpSync(join(repoRoot, sub), dest, { recursive: true });
+    if (existsSync(dest)) {
+      rmSync(dest, { recursive: true, force: true });
+    }
+    cpSync(src, dest, { recursive: true });
+    if (!statSync(dest).isDirectory()) {
+      throw new Error(`Copied ${sub} is not a directory`);
+    }
   }
 
   const dossierBytes = buildDossier(outDir, CAPS);
